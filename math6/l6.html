@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>扇形大冒險：弧長與面積闖關測驗</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #eef2ff 50%, #fefce8 100%);
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .fraction {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      line-height: 1.05;
+      font-size: 0.9em;
+    }
+
+    .fraction .num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 4px 1px;
+    }
+
+    .fraction .den {
+      padding: 1px 4px 0;
+    }
+
+    .svg-card svg {
+      max-width: 100%;
+      max-height: 33vh;
+      width: auto;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div id="app" class="w-full h-dvh px-3 sm:px-5 py-2.5 sm:py-3 flex flex-col overflow-hidden">
+    <!-- Top Header -->
+    <header class="shrink-0 bg-white/90 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 px-4 py-2.5 mb-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+              <path d="M22 12A10 10 0 0 0 12 2v10z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">扇形大冒險：弧長與面積闖關</h1>
+            <p class="text-xs sm:text-sm text-slate-500">六年級上學期・第六單元評量（圓周率以 3.14 計算）</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-sound" type="button" class="px-3.5 py-2 rounded-xl text-base font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-1 cursor-pointer" title="切換音效">
+            <span id="sound-icon">🔊</span>
+          </button>
+          <button id="btn-reset" type="button" class="px-4 py-2 rounded-xl text-sm sm:text-base font-bold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition cursor-pointer" title="重新挑戰">
+            重來
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress & Score -->
+      <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base">
+        <div class="flex items-center gap-3">
+          <span class="font-extrabold text-indigo-700 bg-indigo-50 px-3 py-0.5 rounded-lg">
+            得分：<span id="score-display">0</span> / 100 分
+          </span>
+          <span class="text-slate-700 font-bold">
+            進度：<span id="progress-text">0</span> / 15 題
+          </span>
+        </div>
+        <span class="text-xs sm:text-sm text-amber-800 bg-amber-50 px-3 py-0.5 rounded-lg font-bold">
+          🔒 答對才會解鎖答案與作法
+        </span>
+      </div>
+      <div class="mt-2 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
+      </div>
+    </header>
+
+    <!-- Stage Selector Bar -->
+    <nav aria-label="關卡進度" class="shrink-0 grid grid-cols-4 gap-2 mb-2.5" id="stage-nav"></nav>
+
+    <!-- Main Content Container -->
+    <main id="main-content" class="flex-1 min-h-0 flex flex-col"></main>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 animate-pop">
+      <h2 class="text-xl font-extrabold text-slate-900 mb-2">確定要重新挑戰嗎？</h2>
+      <p class="text-base text-slate-600 mb-5">重新開始將會清除目前的闖關進度與分數，回到第一關。</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-reset-cancel" type="button" class="px-5 py-2.5 rounded-xl text-base font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">取消</button>
+        <button id="btn-reset-confirm" type="button" class="px-5 py-2.5 rounded-xl text-base font-bold bg-rose-600 text-white hover:bg-rose-700 transition cursor-pointer">確定重來</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Helper for Fractions ----------
+    function frac(n, d) {
+      return `<span class="fraction"><span class="num">${n}</span><span class="den">${d}</span></span>`;
+    }
+
+    // ---------- Sound Engine (Web Audio API) ----------
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      if (type === 'correct') {
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.3);
+        });
+      } else if (type === 'wrong') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(160, now + 0.22);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'stageClear') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+          gain.gain.setValueAtTime(0.16, now + idx * 0.1);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.4);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.1);
+          osc.stop(now + idx * 0.1 + 0.42);
+        });
+      }
+    }
+
+    // ---------- SVG Diagrams ----------
+    const SVG_DIAGRAMS = {
+      // Q3-1: Quarter circle, radius 10m, 90°
+      q3_1: `
+        <svg viewBox="0 0 240 190" class="w-60">
+          <!-- Shaded quarter circle: center (170, 150), r=110 -->
+          <path d="M 170 150 L 60 150 A 110 110 0 0 1 170 40 Z" fill="#94a3b8" fill-opacity="0.55" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- Right angle marker -->
+          <path d="M 152 150 L 152 132 L 170 132" fill="none" stroke="#1e293b" stroke-width="1.8"/>
+          <text x="130" y="138" font-size="14" font-weight="700" fill="#1e293b">90°</text>
+          <!-- Labels -->
+          <text x="115" y="172" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">10m</text>
+          <text x="184" y="100" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">10m</text>
+        </svg>
+      `,
+      // Q3-2: 315° sector (missing 45° wedge), radius 20m
+      q3_2: `
+        <svg viewBox="0 0 240 200" class="w-60">
+          <!-- Center (115, 105), r=76. Missing wedge from 0° to 45° (up-right). -->
+          <!-- End of 45° up-right: x = 115 + 76*cos(45°) = 168.74, y = 105 - 76*sin(45°) = 51.26 -->
+          <path d="M 115 105 L 168.74 51.26 A 76 76 0 1 0 191 105 Z" fill="#94a3b8" fill-opacity="0.55" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- 45 deg arc inside unshaded wedge -->
+          <path d="M 145 105 A 30 30 0 0 0 136.2 83.8" fill="none" stroke="#334155" stroke-width="1.8"/>
+          <text x="150" y="96" font-size="14" font-weight="700" fill="#1e293b">45°</text>
+          <!-- Radius labels -->
+          <text x="132" y="68" font-size="14" font-weight="700" fill="#0f172a">20m</text>
+          <text x="152" y="124" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">20m</text>
+        </svg>
+      `,
+      // Q3-3: Lunes of Hippocrates (6cm, 8cm, 10cm)
+      q3_3: `
+        <svg viewBox="0 0 300 185" class="w-72">
+          <!-- Scale: 1cm = 20px. A=(50, 145), B=(250, 145), C=(122, 49). -->
+          <!-- Large semicircle center=(150, 145), r=100 -->
+          <!-- Left semicircle on AC: center=(86, 97), r=60 -->
+          <!-- Right semicircle on BC: center=(186, 97), r=80 -->
+          <!-- Left lune (shaded) -->
+          <path d="M 50 145 A 60 60 0 0 1 122 49 A 100 100 0 0 0 50 145 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Right lune (shaded) -->
+          <path d="M 122 49 A 80 80 0 0 1 250 145 A 100 100 0 0 0 122 49 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Base and inscribed triangle -->
+          <polygon points="50,145 122,49 250,145" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <!-- Large semicircle arc outline -->
+          <path d="M 50 145 A 100 100 0 0 1 250 145" fill="none" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Labels -->
+          <text x="98" y="112" font-size="14" font-weight="700" fill="#0f172a">6cm</text>
+          <text x="172" y="112" font-size="14" font-weight="700" fill="#0f172a">8cm</text>
+          <!-- Dimension line for 10cm -->
+          <line x1="50" y1="158" x2="128" y2="158" stroke="#64748b" stroke-width="1.4"/>
+          <line x1="172" y1="158" x2="250" y2="158" stroke="#64748b" stroke-width="1.4"/>
+          <line x1="50" y1="152" x2="50" y2="164" stroke="#64748b" stroke-width="1.4"/>
+          <line x1="250" y1="152" x2="250" y2="164" stroke="#64748b" stroke-width="1.4"/>
+          <text x="150" y="163" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">10cm</text>
+        </svg>
+      `,
+      // Q4-1: Equilateral triangle side 12cm, 3 shaded 60° sectors of radius 6cm
+      q4_1: `
+        <svg viewBox="0 0 260 210" class="w-64">
+          <!-- Equilateral triangle side=160px: Bottom-left (50, 175), Bottom-right (210, 175), Top (130, 36.44) -->
+          <!-- Midpoints: Left (90, 105.72), Right (170, 105.72), Bottom (130, 175). r = 80 -->
+          <polygon points="50,175 210,175 130,36.44" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Top sector -->
+          <path d="M 130 36.44 L 90 105.72 A 80 80 0 0 0 170 105.72 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2"/>
+          <!-- Bottom-left sector -->
+          <path d="M 50 175 L 130 175 A 80 80 0 0 0 90 105.72 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2"/>
+          <!-- Bottom-right sector -->
+          <path d="M 210 175 L 170 105.72 A 80 80 0 0 0 130 175 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2"/>
+          <!-- Labels -->
+          <text x="58" y="102" text-anchor="end" font-size="14" font-weight="700" fill="#0f172a">12cm</text>
+          <text x="202" y="102" text-anchor="start" font-size="14" font-weight="700" fill="#0f172a">12cm</text>
+          <text x="130" y="198" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">12cm</text>
+        </svg>
+      `,
+      // Q4-2: Semicircle diameter 30cm, white right triangle 24cm x 18cm inside
+      q4_2: `
+        <svg viewBox="0 0 300 175" class="w-72">
+          <!-- Scale: 1cm = 7px. Diameter = 210px. A=(45, 135), B=(255, 135), r=105 -->
+          <!-- C: x = 45 + 19.2*7 = 179.4, y = 135 - 14.4*7 = 34.2 -->
+          <path d="M 45 135 A 105 105 0 0 1 255 135 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2.4"/>
+          <polygon points="45,135 179.4,34.2 255,135" fill="#ffffff" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round"/>
+          <!-- Right angle marker at C -->
+          <path d="M 169.8 41.4 L 177.0 51.0 L 186.6 43.8" fill="none" stroke="#1e293b" stroke-width="1.6"/>
+          <!-- Labels -->
+          <text x="122" y="104" font-size="14" font-weight="700" fill="#0f172a">24cm</text>
+          <text x="190" y="104" font-size="14" font-weight="700" fill="#0f172a">18cm</text>
+          <text x="150" y="158" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">30cm</text>
+        </svg>
+      `,
+      // Q4-3: Square 8cm x 8cm, two shaded corner regions outside central leaf
+      q4_3: `
+        <svg viewBox="0 0 240 210" class="w-56">
+          <!-- Square from (55, 40) to (195, 180), side = 140 -->
+          <rect x="55" y="40" width="140" height="140" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2.4"/>
+          <!-- White central leaf formed by two quarter circles centered at (195, 180) and (55, 40)? Wait:
+               Quarter circle centered at bottom-right (195, 180) goes from (55, 180) to (195, 40) curving up-left.
+               Quarter circle centered at top-left (55, 40) goes from (55, 180) to (195, 40) curving down-right. -->
+          <path d="M 55 180 A 140 140 0 0 1 195 40 A 140 140 0 0 1 55 180 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Labels -->
+          <text x="125" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">8cm</text>
+          <text x="42" y="115" text-anchor="end" font-size="15" font-weight="700" fill="#0f172a">8cm</text>
+        </svg>
+      `,
+      // Q4-4: Square 20cm x 20cm, 4 white quarter-circles at corners, shaded star in center
+      q4_4: `
+        <svg viewBox="0 0 240 210" class="w-56">
+          <!-- Square from (55, 40) to (195, 180), side = 140, r = 70 -->
+          <rect x="55" y="40" width="140" height="140" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2.4"/>
+          <!-- 4 white quarter circles -->
+          <path d="M 55 40 L 125 40 A 70 70 0 0 1 55 110 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <path d="M 195 40 L 195 110 A 70 70 0 0 1 125 40 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <path d="M 55 180 L 55 110 A 70 70 0 0 1 125 180 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <path d="M 195 180 L 125 180 A 70 70 0 0 1 195 110 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <!-- Labels -->
+          <text x="125" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">20cm</text>
+          <text x="42" y="115" text-anchor="end" font-size="15" font-weight="700" fill="#0f172a">20cm</text>
+        </svg>
+      `,
+      // Q4-5: Rectangle 60cm x 30cm, large shaded semicircle minus 3 small white semicircles
+      q4_5: `
+        <svg viewBox="0 0 310 175" class="w-72">
+          <!-- Rectangle from (30, 40) to (240, 145): width=210 (60cm), height=105 (30cm). Scale: 3.5px/cm -->
+          <rect x="30" y="40" width="210" height="105" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- Large semicircle: center (135, 145), r=105 -->
+          <path d="M 30 145 A 105 105 0 0 1 240 145 Z" fill="#94a3b8" fill-opacity="0.6" stroke="#1e293b" stroke-width="2.2"/>
+          <!-- 3 small white semicircles: each width=70, r=35 -->
+          <path d="M 30 145 A 35 35 0 0 1 100 145 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <path d="M 100 145 A 35 35 0 0 1 170 145 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <path d="M 170 145 A 35 35 0 0 1 240 145 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>
+          <!-- Labels -->
+          <text x="135" y="28" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">60cm</text>
+          <text x="252" y="98" text-anchor="start" font-size="15" font-weight="700" fill="#0f172a">30cm</text>
+        </svg>
+      `
+    };
+
+    // ---------- Quiz Data (100% Faithful to Worksheet) ----------
+    const STAGES = [
+      {
+        id: 0,
+        badge: '第一關',
+        title: '觀念選擇題',
+        subtitle: '共 4 題・每題 5 分',
+        color: 'indigo',
+        questions: [
+          {
+            id: 'q1_1',
+            type: 'choice',
+            points: 5,
+            prompt: '一個扇形的組成要素中，包含幾條半徑？',
+            options: [
+              { id: '1', label: '① 1 條' },
+              { id: '2', label: '② 2 條' },
+              { id: '3', label: '③ 3 條' },
+              { id: '4', label: '④ 不一定' }
+            ],
+            answer: '2',
+            answerText: '② 2 條',
+            solution: [
+              '扇形是由「2 條半徑」和「1 條弧」所圍成的圖形。',
+              '因此一個扇形一定包含 2 條半徑。'
+            ]
+          },
+          {
+            id: 'q1_2',
+            type: 'choice',
+            points: 5,
+            prompt: '圓心角 60 度的扇形，是幾分之幾圓？',
+            options: [
+              { id: '1', label: `① ${frac(1, 3)} 圓` },
+              { id: '2', label: `② ${frac(1, 4)} 圓` },
+              { id: '3', label: `③ ${frac(1, 5)} 圓` },
+              { id: '4', label: `④ ${frac(1, 6)} 圓` }
+            ],
+            answer: '4',
+            answerText: `④ ${frac(1, 6)} 圓`,
+            solution: [
+              '一個圓的圓心角（周角）是 360°。',
+              `60° ÷ 360° ＝ ${frac(60, 360)} ＝ ${frac(1, 6)} 圓`
+            ]
+          },
+          {
+            id: 'q1_3',
+            type: 'choice',
+            points: 5,
+            prompt: '甲、乙兩個扇形，甲扇形的圓心角是 45 度，乙扇形的圓心角是 30 度，則甲、乙兩個扇形的面積何者較大？',
+            options: [
+              { id: '1', label: '① 甲' },
+              { id: '2', label: '② 乙' },
+              { id: '3', label: '③ 一樣大' },
+              { id: '4', label: '④ 無法比較' }
+            ],
+            answer: '4',
+            answerText: '④ 無法比較',
+            solution: [
+              '扇形面積同時受到「半徑」與「圓心角」影響。',
+              '題目沒有說明甲、乙兩個扇形的半徑是否一樣長，所以無法比較面積大小。'
+            ]
+          },
+          {
+            id: 'q1_4',
+            type: 'choice',
+            points: 5,
+            prompt: `把一個圓平分成 8 等分，其中 ${frac(3, 8)} 圓的扇形圓心角是幾度？`,
+            options: [
+              { id: '1', label: '① 135 度' },
+              { id: '2', label: '② 120 度' },
+              { id: '3', label: '③ 90 度' },
+              { id: '4', label: '④ 60 度' }
+            ],
+            answer: '1',
+            answerText: '① 135 度',
+            solution: [
+              `360° × ${frac(3, 8)} ＝ 45° × 3 ＝ 135°`,
+              '所以圓心角是 135 度。'
+            ]
+          }
+        ]
+      },
+      {
+        id: 1,
+        badge: '第二關',
+        title: '公式填充題',
+        subtitle: '共 3 題・共 16 分',
+        color: 'sky',
+        questions: [
+          {
+            id: 'q2_1',
+            type: 'number',
+            points: 4,
+            prompt: `半徑 5 公分的 ${frac(1, 5)} 圓扇形，面積約是多少平方公分？`,
+            unit: '平方公分',
+            placeholder: '請輸入數字',
+            answer: 15.7,
+            answerText: '約 15.7 平方公分',
+            solution: [
+              `扇形面積 ＝ 半徑 × 半徑 × 3.14 × 幾分之幾圓`,
+              `5 × 5 × 3.14 × ${frac(1, 5)} ＝ 5 × 3.14 ＝ 15.7（平方公分）`
+            ]
+          },
+          {
+            id: 'q2_2',
+            type: 'number',
+            points: 4,
+            prompt: '半徑 2 cm 的半圓，其弧長大約是多少 cm？',
+            unit: 'cm',
+            placeholder: '請輸入數字',
+            answer: 6.28,
+            answerText: '約 6.28 cm',
+            solution: [
+              `半圓是 ${frac(1, 2)} 圓，弧長 ＝ 直徑 × 3.14 × ${frac(1, 2)}`,
+              `2 × 2 × 3.14 × ${frac(1, 2)} ＝ 2 × 3.14 ＝ 6.28（cm）`
+            ]
+          },
+          {
+            id: 'q2_3',
+            type: 'dualToggle',
+            points: 8,
+            prompt: '請根據扇形的性質，點選正確的「大」或「小」：',
+            blanks: [
+              {
+                prefix: '⑴ 兩個半徑相同的扇形，扇形的角度越小，面積會越',
+                suffix: '。',
+                choices: ['大', '小'],
+                answer: '小'
+              },
+              {
+                prefix: '⑵ 兩個角度相同的扇形，扇形的半徑越大，面積會越',
+                suffix: '。',
+                choices: ['大', '小'],
+                answer: '大'
+              }
+            ],
+            answerText: '⑴ 小　⑵ 大',
+            solution: [
+              '半徑相同時：圓心角越小，占整個圓的比例越小，面積越小。',
+              '角度相同時：半徑越大，圓本身就越大，所以扇形面積越大。'
+            ]
+          }
+        ]
+      },
+      {
+        id: 2,
+        badge: '第三關',
+        title: '塗色周長挑戰',
+        subtitle: '共 3 題・共 19 分',
+        color: 'teal',
+        questions: [
+          {
+            id: 'q3_1',
+            type: 'number',
+            points: 6,
+            prompt: '算出下圖塗色部分的周長（單位：公尺）：',
+            svg: SVG_DIAGRAMS.q3_1,
+            unit: '公尺',
+            placeholder: '請輸入周長',
+            answer: 35.7,
+            answerText: '約 35.7 公尺',
+            solution: [
+              `90 ÷ 360 ＝ ${frac(1, 4)}`,
+              `弧長：10 × 2 × 3.14 × ${frac(1, 4)} ＝ 15.7`,
+              '周長（弧長＋兩條半徑）：15.7 ＋ 10 × 2 ＝ 35.7',
+              '答：約 35.7 公尺'
+            ]
+          },
+          {
+            id: 'q3_2',
+            type: 'number',
+            points: 6,
+            prompt: '算出下圖塗色部分的周長（單位：公尺）：',
+            svg: SVG_DIAGRAMS.q3_2,
+            unit: '公尺',
+            placeholder: '請輸入周長',
+            answer: 149.9,
+            answerText: '約 149.9 公尺',
+            solution: [
+              '塗色圓心角：360° － 45° ＝ 315°',
+              `315 ÷ 360 ＝ ${frac(7, 8)}`,
+              `弧長：20 × 2 × 3.14 × ${frac(7, 8)} ＝ 109.9`,
+              '周長（弧長＋兩條半徑）：109.9 ＋ 20 × 2 ＝ 149.9',
+              '答：約 149.9 公尺'
+            ]
+          },
+          {
+            id: 'q3_3',
+            type: 'number',
+            points: 7,
+            prompt: '算出下圖塗色部分的周長（單位：公分）：',
+            svg: SVG_DIAGRAMS.q3_3,
+            unit: '公分',
+            placeholder: '請輸入周長',
+            answer: 37.68,
+            answerText: '約 37.68 公分',
+            solution: [
+              '直徑 6cm 的半圓弧長：6 × 3.14 ÷ 2 ＝ 9.42',
+              '直徑 8cm 的半圓弧長：8 × 3.14 ÷ 2 ＝ 12.56',
+              '直徑 10cm 的半圓弧長：10 × 3.14 ÷ 2 ＝ 15.7',
+              '塗色部分周長：9.42 ＋ 12.56 ＋ 15.7 ＝ 37.68',
+              '答：約 37.68 公分'
+            ]
+          }
+        ]
+      },
+      {
+        id: 3,
+        badge: '第四關',
+        title: '塗色面積終極戰',
+        subtitle: '共 5 題・每題 9 分',
+        color: 'amber',
+        questions: [
+          {
+            id: 'q4_1',
+            type: 'number',
+            points: 9,
+            prompt: '算出下圖塗色部分的面積（單位：平方公分）：',
+            svg: SVG_DIAGRAMS.q4_1,
+            unit: '平方公分',
+            placeholder: '請輸入面積',
+            answer: 56.52,
+            answerText: '約 56.52 平方公分',
+            solution: [
+              '正三角形每一個內角都是 60°',
+              '三個扇形圓心角總和：60° ＋ 60° ＋ 60° ＝ 180°',
+              `180 ÷ 360 ＝ ${frac(1, 2)}（合起來剛好是半個圓），半徑 ＝ 12 ÷ 2 ＝ 6`,
+              `6 × 6 × 3.14 × ${frac(1, 2)} ＝ 56.52`,
+              '答：約 56.52 平方公分'
+            ]
+          },
+          {
+            id: 'q4_2',
+            type: 'number',
+            points: 9,
+            prompt: '算出下圖塗色部分的面積（單位：平方公分）：',
+            svg: SVG_DIAGRAMS.q4_2,
+            unit: '平方公分',
+            placeholder: '請輸入面積',
+            answer: 137.25,
+            answerText: '約 137.25 平方公分',
+            solution: [
+              '半圓半徑：30 ÷ 2 ＝ 15',
+              '半圓面積：15 × 15 × 3.14 ÷ 2 ＝ 353.25',
+              '白色直角三角形面積：24 × 18 ÷ 2 ＝ 216',
+              '塗色面積：353.25 － 216 ＝ 137.25',
+              '答：約 137.25 平方公分'
+            ]
+          },
+          {
+            id: 'q4_3',
+            type: 'number',
+            points: 9,
+            prompt: '算出下圖塗色部分的面積（單位：平方公分）：',
+            svg: SVG_DIAGRAMS.q4_3,
+            unit: '平方公分',
+            placeholder: '請輸入面積',
+            answer: 27.52,
+            answerText: '約 27.52 平方公分',
+            solution: [
+              '正方形面積：8 × 8 ＝ 64',
+              `1/4 圓扇形面積：8 × 8 × 3.14 × ${frac(1, 4)} ＝ 50.24`,
+              '其中一塊塗色區域：64 － 50.24 ＝ 13.76',
+              '兩塊塗色區域：13.76 × 2 ＝ 27.52',
+              '答：約 27.52 平方公分'
+            ]
+          },
+          {
+            id: 'q4_4',
+            type: 'number',
+            points: 9,
+            prompt: '算出下圖塗色部分的面積（單位：平方公分）：',
+            svg: SVG_DIAGRAMS.q4_4,
+            unit: '平方公分',
+            placeholder: '請輸入面積',
+            answer: 86,
+            answerText: '約 86 平方公分',
+            solution: [
+              '白色扇形半徑：20 ÷ 2 ＝ 10',
+              '正方形面積：20 × 20 ＝ 400',
+              '四個 1/4 圓合起來是 1 個圓：10 × 10 × 3.14 ＝ 314',
+              '塗色面積：400 － 314 ＝ 86',
+              '答：約 86 平方公分'
+            ]
+          },
+          {
+            id: 'q4_5',
+            type: 'number',
+            points: 9,
+            prompt: '算出下圖塗色部分的面積（單位：平方公分）：',
+            svg: SVG_DIAGRAMS.q4_5,
+            unit: '平方公分',
+            placeholder: '請輸入面積',
+            answer: 942,
+            answerText: '約 942 平方公分',
+            solution: [
+              '大半圓半徑：60 ÷ 2 ＝ 30',
+              '小半圓半徑：60 ÷ 6 ＝ 10',
+              '大半圓面積：30 × 30 × 3.14 ÷ 2 ＝ 1413',
+              '3 個小半圓面積：10 × 10 × 3.14 ÷ 2 × 3 ＝ 471',
+              '塗色面積：1413 － 471 ＝ 942',
+              '答：約 942 平方公分'
+            ]
+          }
+        ]
+      }
+    ];
+
+    // ---------- App State ----------
+    const state = {
+      currentStage: 0,
+      currentQIndex: 0,
+      unlockedStage: 0,
+      solved: {},       // { [qId]: true }
+      attempts: {},     // { [qId]: number }
+      inputs: {},       // { [qId]: current user selection or text }
+      wrongMsg: null,   // feedback message when wrong (never reveals answer!)
+      view: 'quiz',     // 'quiz' | 'stageClear' | 'victory'
+      clearedStageId: null
+    };
+
+    function getAllQuestions() {
+      return STAGES.flatMap(s => s.questions);
+    }
+
+    function getScore() {
+      return getAllQuestions().reduce((sum, q) => sum + (state.solved[q.id] ? q.points : 0), 0);
+    }
+
+    function getSolvedCount() {
+      return Object.keys(state.solved).length;
+    }
+
+    function isStageCleared(stageId) {
+      return STAGES[stageId].questions.every(q => state.solved[q.id]);
+    }
+
+    function parseNumericInput(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      // Convert full-width digits and punctuation to half-width
+      let normalized = String(raw).trim()
+        .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/．/g, '.')
+        .replace(/。/g, '.')
+        .replace(/^約\s*/, '')
+        .replace(/(平方公分|公分|公尺|cm|m|度)$/i, '')
+        .trim();
+      if (normalized === '') return NaN;
+      return Number(normalized);
+    }
+
+    // ---------- Rendering ----------
+    function renderHeaderStats() {
+      const score = getScore();
+      const solvedCount = getSolvedCount();
+      const total = getAllQuestions().length;
+      document.getElementById('score-display').textContent = score;
+      document.getElementById('progress-text').textContent = solvedCount;
+      document.getElementById('progress-bar').style.width = `${Math.round((solvedCount / total) * 100)}%`;
+    }
+
+    function renderStageNav() {
+      const nav = document.getElementById('stage-nav');
+      nav.innerHTML = STAGES.map(stage => {
+        const unlocked = stage.id <= state.unlockedStage;
+        const cleared = isStageCleared(stage.id);
+        const active = state.view === 'quiz' && state.currentStage === stage.id;
+        const solvedInStage = stage.questions.filter(q => state.solved[q.id]).length;
+
+        let cardClass = 'bg-white/70 border-slate-200 text-slate-400 cursor-not-allowed opacity-70';
+        if (active) {
+          cardClass = 'bg-indigo-600 border-indigo-600 text-white shadow-md ring-2 ring-indigo-200 cursor-pointer';
+        } else if (cleared) {
+          cardClass = 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100 cursor-pointer';
+        } else if (unlocked) {
+          cardClass = 'bg-white border-indigo-200 text-slate-800 hover:border-indigo-400 cursor-pointer shadow-xs';
+        }
+
+        const statusIcon = cleared ? '✅' : (unlocked ? '🚩' : '🔒');
+
+        return `
+          <button
+            type="button"
+            data-stage="${stage.id}"
+            ${unlocked ? '' : 'disabled'}
+            class="stage-btn text-left px-3 py-2 rounded-xl border transition-all ${cardClass}"
+          >
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+              <span>${stage.badge}</span>
+              <span>${statusIcon}</span>
+            </div>
+            <div class="font-extrabold text-sm sm:text-base truncate">${stage.title}</div>
+            <div class="text-xs sm:text-sm font-medium ${active ? 'text-indigo-100' : 'opacity-75'}">
+              ${solvedInStage} / ${stage.questions.length} 題
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      nav.querySelectorAll('.stage-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sid = Number(btn.dataset.stage);
+          if (sid <= state.unlockedStage) {
+            state.currentStage = sid;
+            // Jump to first unsolved question in that stage, or 0 if all solved
+            const firstUnsolved = STAGES[sid].questions.findIndex(q => !state.solved[q.id]);
+            state.currentQIndex = firstUnsolved >= 0 ? firstUnsolved : 0;
+            state.wrongMsg = null;
+            state.view = 'quiz';
+            render();
+          }
+        });
+      });
+    }
+
+    function renderQuizView() {
+      const stage = STAGES[state.currentStage];
+      const q = stage.questions[state.currentQIndex];
+      const isSolved = Boolean(state.solved[q.id]);
+      const tries = state.attempts[q.id] || 0;
+
+      // Question dots inside stage
+      const dotsHtml = stage.questions.map((item, idx) => {
+        const solved = Boolean(state.solved[item.id]);
+        const isCurrent = idx === state.currentQIndex;
+        let cls = 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+        if (isCurrent) {
+          cls = solved
+            ? 'bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-200'
+            : 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-200';
+        } else if (solved) {
+          cls = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        }
+        return `
+          <button type="button" data-qidx="${idx}" class="q-dot w-10 h-10 rounded-full text-base font-extrabold border-2 transition flex items-center justify-center cursor-pointer ${cls}">
+            ${solved ? '✓' : idx + 1}
+          </button>
+        `;
+      }).join('');
+
+      // Input area by type
+      let inputAreaHtml = '';
+
+      if (q.type === 'choice') {
+        const selected = state.inputs[q.id] || '';
+        inputAreaHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-4" id="choice-list">
+            ${q.options.map(opt => {
+              const isSelected = selected === opt.id;
+              let optCls = 'bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-800';
+              if (isSolved && opt.id === q.answer) {
+                optCls = 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-2 ring-emerald-200';
+              } else if (isSelected && !isSolved) {
+                optCls = 'bg-indigo-50 border-indigo-500 text-indigo-900 ring-2 ring-indigo-200';
+              }
+              return `
+                <button
+                  type="button"
+                  data-choice="${opt.id}"
+                  ${isSolved ? 'disabled' : ''}
+                  class="choice-btn px-5 py-4 rounded-2xl border-2 text-left font-extrabold text-xl sm:text-2xl transition-all flex items-center justify-between ${optCls} ${isSolved ? 'cursor-default' : 'cursor-pointer'}"
+                >
+                  <span>${opt.label}</span>
+                  ${isSolved && opt.id === q.answer ? '<span class="text-emerald-600 text-2xl">✔</span>' : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (q.type === 'number') {
+        const val = isSolved ? q.answer : (state.inputs[q.id] || '');
+        inputAreaHtml = `
+          <div class="mt-4 flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+              <input
+                id="num-input"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                value="${val}"
+                placeholder="${q.placeholder || '請輸入答案'}"
+                ${isSolved ? 'disabled' : ''}
+                class="w-full px-4 py-3 text-2xl sm:text-3xl font-extrabold rounded-xl border-2 ${isSolved ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-white border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100'} outline-none transition"
+              />
+              <span class="text-xl sm:text-2xl font-extrabold text-slate-700 shrink-0">${q.unit}</span>
+            </div>
+            ${!isSolved ? `
+              <button id="btn-submit" type="button" class="px-7 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-extrabold text-xl shadow-sm transition cursor-pointer">
+                送出答案
+              </button>
+            ` : ''}
+          </div>
+        `;
+      } else if (q.type === 'dualToggle') {
+        const saved = state.inputs[q.id] || ['', ''];
+        inputAreaHtml = `
+          <div class="mt-4 space-y-3">
+            ${q.blanks.map((b, bIdx) => {
+              const chosen = isSolved ? b.answer : (saved[bIdx] || '');
+              return `
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                  <p class="text-xl sm:text-2xl font-bold text-slate-800 leading-relaxed">
+                    ${b.prefix}
+                    <span class="inline-flex gap-2 mx-2 align-middle">
+                      ${b.choices.map(ch => {
+                        const active = chosen === ch;
+                        let btnCls = 'bg-white border-slate-300 text-slate-700 hover:border-indigo-400';
+                        if (isSolved && ch === b.answer) {
+                          btnCls = 'bg-emerald-600 border-emerald-600 text-white';
+                        } else if (active && !isSolved) {
+                          btnCls = 'bg-indigo-600 border-indigo-600 text-white shadow-xs';
+                        }
+                        return `
+                          <button
+                            type="button"
+                            data-bidx="${bIdx}"
+                            data-val="${ch}"
+                            ${isSolved ? 'disabled' : ''}
+                            class="blank-toggle px-5 py-1.5 rounded-xl border-2 font-extrabold text-xl transition ${btnCls} ${isSolved ? 'cursor-default' : 'cursor-pointer'}"
+                          >${ch}</button>
+                        `;
+                      }).join('')}
+                    </span>
+                    ${b.suffix}
+                  </p>
+                </div>
+              `;
+            }).join('')}
+            ${!isSolved ? `
+              <div class="flex justify-end pt-1">
+                <button id="btn-submit" type="button" class="px-7 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-extrabold text-xl shadow-sm transition cursor-pointer">
+                  送出答案
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      // Right Side Panel: Locked state (with wrong feedback if any) OR Unlocked Solution
+      let rightPanelHtml = '';
+      if (isSolved) {
+        const allStageDone = isStageCleared(stage.id);
+        const nextUnsolvedIdx = stage.questions.findIndex((item, i) => i > state.currentQIndex && !state.solved[item.id]);
+        const anyUnsolvedIdx = stage.questions.findIndex(item => !state.solved[item.id]);
+
+        let nextBtnLabel = '下一題 →';
+        let nextAction = 'nextQ';
+        if (allStageDone) {
+          if (stage.id < STAGES.length - 1) {
+            nextBtnLabel = `前往${STAGES[stage.id + 1].badge} →`;
+            nextAction = 'nextStage';
+          } else {
+            nextBtnLabel = '查看通關成績 🏆';
+            nextAction = 'victory';
+          }
+        } else if (nextUnsolvedIdx === -1 && anyUnsolvedIdx !== -1) {
+          nextBtnLabel = `回到第 ${anyUnsolvedIdx + 1} 題 →`;
+          nextAction = 'jumpUnsolved';
+        }
+
+        rightPanelHtml = `
+          <aside class="md:col-span-5 flex flex-col justify-between bg-emerald-50 rounded-2xl shadow-sm border-2 border-emerald-300 p-5 sm:p-6 min-h-0 overflow-y-auto animate-pop">
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-200">
+                <div class="flex items-center gap-2 text-emerald-800 font-extrabold text-xl sm:text-2xl">
+                  <span>🎉</span>
+                  <span>答對了！＋${q.points} 分</span>
+                </div>
+                <span class="text-sm font-bold px-3 py-1 rounded-full bg-emerald-200/80 text-emerald-900">
+                  已解鎖作法
+                </span>
+              </div>
+
+              <div class="bg-white rounded-2xl p-4 sm:p-5 border border-emerald-200 shadow-xs space-y-3">
+                <div class="text-base sm:text-lg font-extrabold text-emerald-800">
+                  正確答案：<span class="text-2xl text-slate-900">${q.answerText}</span>
+                </div>
+                <div class="pt-3 border-t border-emerald-100">
+                  <div class="text-sm sm:text-base font-bold text-slate-500 mb-2">作法與解析</div>
+                  <ul class="space-y-2 text-lg sm:text-xl text-slate-800 font-semibold leading-relaxed">
+                    ${q.solution.map(line => `<li class="flex items-start gap-2"><span class="text-emerald-500 mt-0.5 shrink-0">▸</span><span>${line}</span></li>`).join('')}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 mt-4 border-t border-emerald-200 flex justify-end">
+              <button id="btn-next" data-action="${nextAction}" type="button" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-extrabold text-xl shadow-sm transition cursor-pointer">
+                ${nextBtnLabel}
+              </button>
+            </div>
+          </aside>
+        `;
+      } else {
+        rightPanelHtml = `
+          <aside class="md:col-span-5 flex flex-col justify-between bg-white/85 rounded-2xl shadow-sm border-2 border-dashed border-slate-300 p-5 sm:p-6 min-h-0">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+              <span class="text-base sm:text-lg font-extrabold text-slate-700 flex items-center gap-2">
+                <span>🔒</span><span>解答與作法區</span>
+              </span>
+              <span class="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500">
+                尚未解鎖
+              </span>
+            </div>
+
+            <div class="flex-1 flex flex-col items-center justify-center text-center py-4 px-2">
+              ${state.wrongMsg ? `
+                <div id="wrong-banner" class="w-full mb-4 p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-700 font-extrabold text-lg sm:text-xl flex items-center justify-center gap-2.5 animate-shake">
+                  <span class="text-2xl shrink-0">❌</span>
+                  <span class="text-left">${state.wrongMsg}</span>
+                </div>
+              ` : `
+                <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center text-3xl mb-3">
+                  🔐
+                </div>
+              `}
+              <p class="text-lg sm:text-xl font-extrabold text-slate-700 mb-1.5">
+                答對左側題目即可解鎖！
+              </p>
+              <p class="text-sm sm:text-base text-slate-500 max-w-xs leading-relaxed">
+                作答正確後，這裡會立即顯示本題的正確答案與完整算式步驟。
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-sm sm:text-base text-slate-500 font-bold">
+              <span>圓周率以 3.14 計算</span>
+              <span>${tries > 0 ? `本題已嘗試 ${tries} 次` : '尚未作答'}</span>
+            </div>
+          </aside>
+        `;
+      }
+
+      const main = document.getElementById('main-content');
+      main.innerHTML = `
+        <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3.5">
+          <!-- Left Column: Question & Interactive Controls -->
+          <section class="md:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col justify-between min-h-0 overflow-y-auto">
+            <div>
+              <!-- Stage Header & Dots -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-block text-sm sm:text-base font-extrabold px-3 py-1 rounded-lg bg-indigo-100 text-indigo-700">
+                    ${stage.badge}・${stage.title}
+                  </span>
+                  <span class="text-sm sm:text-base font-medium text-slate-500">${stage.subtitle}（本題 ${q.points} 分）</span>
+                </div>
+                <div class="flex items-center gap-1.5" id="q-dots">${dotsHtml}</div>
+              </div>
+
+              <!-- Question Prompt -->
+              <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
+                <span class="text-indigo-600 mr-1.5">Q${state.currentQIndex + 1}.</span>
+                ${q.prompt}
+              </div>
+
+              <!-- Optional SVG Diagram -->
+              ${q.svg ? `
+                <div class="svg-card my-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 flex justify-center items-center">
+                  ${q.svg}
+                </div>
+              ` : ''}
+
+              <!-- Interactive Input -->
+              ${inputAreaHtml}
+            </div>
+
+            <!-- Choice Submit Bar pinned neatly at bottom of card -->
+            ${q.type === 'choice' && !isSolved ? `
+              <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                <span class="text-sm sm:text-base text-slate-500 font-medium">${tries > 0 ? `已嘗試 ${tries} 次，加油再想想！` : '請點選一個選項後送出'}</span>
+                <button id="btn-submit" type="button" class="px-8 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-extrabold text-xl shadow-sm transition cursor-pointer">
+                  送出答案
+                </button>
+              </div>
+            ` : ''}
+          </section>
+
+          <!-- Right Column: Locked Status / Unlocked Solution -->
+          ${rightPanelHtml}
+        </div>
+      `;
+
+      // Bind question dots
+      main.querySelectorAll('.q-dot').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.currentQIndex = Number(btn.dataset.qidx);
+          state.wrongMsg = null;
+          render();
+        });
+      });
+
+      // Bind choice buttons
+      main.querySelectorAll('.choice-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.inputs[q.id] = btn.dataset.choice;
+          state.wrongMsg = null;
+          render();
+        });
+      });
+
+      // Bind dual toggle buttons
+      main.querySelectorAll('.blank-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const bIdx = Number(btn.dataset.bidx);
+          const cur = state.inputs[q.id] ? [...state.inputs[q.id]] : ['', ''];
+          cur[bIdx] = btn.dataset.val;
+          state.inputs[q.id] = cur;
+          state.wrongMsg = null;
+          render();
+        });
+      });
+
+      // Bind numeric input
+      const numInput = document.getElementById('num-input');
+      if (numInput && !isSolved) {
+        numInput.addEventListener('input', (e) => {
+          state.inputs[q.id] = e.target.value;
+        });
+        numInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitAnswer(q);
+          }
+        });
+      }
+
+      // Bind submit button
+      const submitBtn = document.getElementById('btn-submit');
+      if (submitBtn) {
+        submitBtn.addEventListener('click', () => submitAnswer(q));
+      }
+
+      // Bind next button
+      const nextBtn = document.getElementById('btn-next');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          const action = nextBtn.dataset.action;
+          if (action === 'nextQ') {
+            const nextUnsolved = stage.questions.findIndex((item, i) => i > state.currentQIndex && !state.solved[item.id]);
+            state.currentQIndex = nextUnsolved >= 0 ? nextUnsolved : Math.min(state.currentQIndex + 1, stage.questions.length - 1);
+            state.wrongMsg = null;
+            render();
+          } else if (action === 'jumpUnsolved') {
+            const idx = stage.questions.findIndex(item => !state.solved[item.id]);
+            if (idx >= 0) state.currentQIndex = idx;
+            state.wrongMsg = null;
+            render();
+          } else if (action === 'nextStage') {
+            state.currentStage = stage.id + 1;
+            state.currentQIndex = 0;
+            state.wrongMsg = null;
+            state.view = 'quiz';
+            render();
+          } else if (action === 'victory') {
+            state.view = 'victory';
+            render();
+            launchConfetti();
+          }
+        });
+      }
+    }
+
+    function submitAnswer(q) {
+      let isCorrect = false;
+      let emptyWarning = null;
+
+      if (q.type === 'choice') {
+        const chosen = state.inputs[q.id];
+        if (!chosen) {
+          emptyWarning = '請先選擇一個選項再送出喔！';
+        } else {
+          isCorrect = chosen === q.answer;
+        }
+      } else if (q.type === 'number') {
+        const raw = state.inputs[q.id];
+        const parsed = parseNumericInput(raw);
+        if (isNaN(parsed)) {
+          emptyWarning = '請輸入有效的數字（例如 15.7）！';
+        } else {
+          isCorrect = Math.abs(parsed - q.answer) < 0.005;
+        }
+      } else if (q.type === 'dualToggle') {
+        const saved = state.inputs[q.id] || ['', ''];
+        if (!saved[0] || !saved[1]) {
+          emptyWarning = '兩格都要選擇「大」或「小」才能送出喔！';
+        } else {
+          isCorrect = saved[0] === q.blanks[0].answer && saved[1] === q.blanks[1].answer;
+        }
+      }
+
+      if (emptyWarning) {
+        state.wrongMsg = emptyWarning;
+        playSound('wrong');
+        render();
+        return;
+      }
+
+      state.attempts[q.id] = (state.attempts[q.id] || 0) + 1;
+
+      if (isCorrect) {
+        state.solved[q.id] = true;
+        state.wrongMsg = null;
+
+        const stage = STAGES[state.currentStage];
+        const stageJustCleared = isStageCleared(stage.id);
+
+        if (stageJustCleared) {
+          if (stage.id + 1 > state.unlockedStage && stage.id + 1 < STAGES.length) {
+            state.unlockedStage = stage.id + 1;
+          }
+          playSound('stageClear');
+          launchConfetti();
+        } else {
+          playSound('correct');
+        }
+        render();
+      } else {
+        // Strictly NO answer or solution hints leaked!
+        const encouragements = [
+          '答案不對喔！再仔細算一次，答對就會解鎖作法！',
+          '還差一點點！檢查看看半徑、圓心角或小數點，再試一次吧！',
+          '這題還沒答對喔，別氣餒，重新算算看！'
+        ];
+        state.wrongMsg = encouragements[(state.attempts[q.id] - 1) % encouragements.length];
+        playSound('wrong');
+        render();
+      }
+    }
+
+    function renderVictoryView() {
+      const totalTries = Object.values(state.attempts).reduce((a, b) => a + b, 0);
+      const firstTryCount = getAllQuestions().filter(q => state.attempts[q.id] === 1).length;
+      const totalQ = getAllQuestions().length;
+
+      const main = document.getElementById('main-content');
+      main.innerHTML = `
+        <section class="flex-1 min-h-0 bg-white rounded-3xl shadow-md border-2 border-amber-200 p-6 sm:p-8 flex flex-col items-center justify-center text-center animate-pop overflow-y-auto">
+          <div class="text-6xl mb-3">🏆</div>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">恭喜全數通關！</h2>
+          <p class="text-slate-600 text-sm sm:text-base mb-6">你已經獨立解開第六單元「扇形的弧長和面積」所有 15 道挑戰題！</p>
+
+          <div class="grid grid-cols-3 gap-3 max-w-md mx-auto mb-7">
+            <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100">
+              <div class="text-xs font-bold text-indigo-600">總得分</div>
+              <div class="text-2xl font-black text-indigo-900 mt-1">100</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+              <div class="text-xs font-bold text-emerald-600">一次答對</div>
+              <div class="text-2xl font-black text-emerald-900 mt-1">${firstTryCount}/${totalQ}</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-100">
+              <div class="text-xs font-bold text-amber-600">總作答次數</div>
+              <div class="text-2xl font-black text-amber-900 mt-1">${totalTries}</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-3">
+            <button id="btn-review" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm sm:text-base transition cursor-pointer">
+              回顧各關作法
+            </button>
+            <button id="btn-play-again" type="button" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm sm:text-base transition cursor-pointer">
+              再挑戰一次
+            </button>
+          </div>
+        </section>
+      `;
+
+      document.getElementById('btn-review').addEventListener('click', () => {
+        state.currentStage = 0;
+        state.currentQIndex = 0;
+        state.view = 'quiz';
+        render();
+      });
+
+      document.getElementById('btn-play-again').addEventListener('click', () => {
+        resetGame();
+      });
+    }
+
+    function launchConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      }
+    }
+
+    function resetGame() {
+      state.currentStage = 0;
+      state.currentQIndex = 0;
+      state.unlockedStage = 0;
+      state.solved = {};
+      state.attempts = {};
+      state.inputs = {};
+      state.wrongMsg = null;
+      state.view = 'quiz';
+      render();
+    }
+
+    function render() {
+      renderHeaderStats();
+      renderStageNav();
+      if (state.view === 'victory') {
+        renderVictoryView();
+      } else {
+        renderQuizView();
+      }
+    }
+
+    // ---------- Top Bar Controls ----------
+    function initControls() {
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      });
+
+      const resetModal = document.getElementById('reset-modal');
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      });
+      document.getElementById('btn-reset-cancel').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      });
+      document.getElementById('btn-reset-confirm').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        resetGame();
+      });
+      resetModal.addEventListener('click', (e) => {
+        if (e.target === resetModal) {
+          resetModal.classList.add('hidden');
+          resetModal.classList.remove('flex');
+        }
+      });
+    }
+
+    // ---------- Boot ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      initControls();
+      render();
+    });
+  </script>
+</body>
+</html>
